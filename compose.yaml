@@ -1,0 +1,101 @@
+name: voxrelay
+x-service: &service
+  image: voxrelay:local
+  init: true
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+x-db: &db
+  DATABASE_URL: postgresql://voxrelay:${POSTGRES_PASSWORD:?Pokreni node scripts/setup.mjs}@db:5432/voxrelay
+x-provider: &provider
+  <<: *db
+  INFOBIP_BASE_URL: ${INFOBIP_BASE_URL:-}
+  INFOBIP_API_KEY: ${INFOBIP_API_KEY:-}
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 15s
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: voxrelay
+      POSTGRES_USER: voxrelay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-U", "voxrelay", "-d", "voxrelay"]
+  migrate:
+    image: voxrelay:local
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *db
+      DASHBOARD_ADMIN_USERNAME: ${DASHBOARD_ADMIN_USERNAME:-admin}
+      DASHBOARD_ADMIN_PASSWORD: ${DASHBOARD_ADMIN_PASSWORD:?}
+      SEED_DEMO_CLIENT: ${SEED_DEMO_CLIENT:-false}
+    command: ["sh", "-ec", "npm run db:deploy && npm run db:seed"]
+  calls:
+    <<: *service
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      <<: *provider
+      HOST: 0.0.0.0
+      PORT: "3000"
+      INFOBIP_WEBHOOK_SECRET: ${INFOBIP_WEBHOOK_SECRET:?}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?}
+      INFOBIP_WEBSOCKET_ENDPOINT_CONFIG_ID: ${INFOBIP_WEBSOCKET_ENDPOINT_CONFIG_ID:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+  voice:
+    <<: *service
+    command: ["node", "ws-backend/app.js"]
+    ports: ["127.0.0.1:3001:3001"]
+    environment:
+      <<: *db
+      HOST: 0.0.0.0
+      PORT: "3001"
+      CALLS_BACKEND_INTERNAL_URL: http://calls:3000
+      INFOBIP_WS_TOKEN: ${INFOBIP_WS_TOKEN:?}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_REALTIME_MODEL: ${OPENAI_REALTIME_MODEL:-gpt-realtime}
+    volumes: ["records:/app/call-records"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1))"]
+  dashboard:
+    <<: *service
+    working_dir: /app/dashboard
+    command: ["node", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3002"]
+    ports: ["127.0.0.1:3002:3002"]
+    environment:
+      <<: *provider
+      DASHBOARD_COOKIE_SECRET: ${DASHBOARD_COOKIE_SECRET:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      INFOBIP_WS_BASE_URL: ${INFOBIP_WS_BASE_URL:-}
+      LEAD_FORM_ORIGINS: ${LEAD_FORM_ORIGINS:-}
+      LEAD_SMS_DRY_RUN: ${LEAD_SMS_DRY_RUN:-true}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/login').then(r=>process.exit(r.ok?0:1))"]
+  reminders:
+    <<: *service
+    profiles: ["reminders"]
+    restart: "no"
+    command: ["node", "reminders-worker/app.js"]
+    environment:
+      <<: *provider
+      SMS_REMINDER_DRY_RUN: ${SMS_REMINDER_DRY_RUN:-true}
+volumes:
+  data:
+  records:

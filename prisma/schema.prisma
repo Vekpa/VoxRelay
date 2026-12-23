@@ -1,0 +1,826 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+  NEEDS_REVIEW
+}
+
+enum CallStatus {
+  STARTED
+  COMPLETED
+  FAILED
+  MISSED
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  CLIENT
+}
+
+enum ClientStatus {
+  SETUP
+  READY_FOR_TEST
+  PILOT_ACTIVE
+  ACTIVE
+  PAUSED
+}
+
+enum ClientProductType {
+  APPOINTMENT_RECEPTIONIST
+  RESTAURANT_RECEPTIONIST
+  INTAKE_RECEPTIONIST
+  WHATSAPP_SUPPORT
+}
+
+enum RestaurantTableShape {
+  RECTANGLE
+  ROUND
+}
+
+enum RestaurantReservationStatus {
+  PENDING
+  CONFIRMED
+  ARRIVING
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  NEEDS_REVIEW
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  WON
+  LOST
+}
+
+enum ReviewPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum ReminderChannel {
+  SMS
+}
+
+enum ContractStatus {
+  DRAFT
+  SENT
+  SIGNED
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum SmsDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum SmsMessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  RECEIVED
+}
+
+enum GuestConversationStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  ARCHIVED
+}
+
+enum GuestMessageDirection {
+  INBOUND
+  OUTBOUND
+  INTERNAL
+}
+
+enum GuestMessageChannel {
+  WHATSAPP
+  PHONE
+  EMAIL
+  BOOKING
+  AIRBNB
+  DEMO
+}
+
+enum WhatsAppGroupConnectionStatus {
+  DISCONNECTED
+  CONNECTING
+  QR_REQUIRED
+  CONNECTED
+  RECONNECTING
+  LOGGED_OUT
+  ERROR
+}
+
+enum WhatsAppGroupMessageStatus {
+  CAPTURED
+  PROCESSING
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+enum WhatsAppKnowledgeSuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum WhatsAppKnowledgeSuggestionKind {
+  CREATE
+  UPDATE
+}
+
+model Client {
+  id                                   String                        @id @default(cuid())
+  planId                               String?
+  businessName                         String
+  phoneNumber                          String                        @unique
+  infobipWebsocketEndpointConfigId     String?
+  systemPrompt                         String
+  voice                                String                        @default("cedar")
+  businessDescription                  String?
+  greetingMessage                      String?
+  timezone                             String                        @default("Europe/Zagreb")
+  status                               ClientStatus                  @default(SETUP)
+  productType                          ClientProductType             @default(APPOINTMENT_RECEPTIONIST)
+  isActive                             Boolean                       @default(true)
+  smsRemindersEnabled                  Boolean                       @default(false)
+  smsReminderSender                    String?
+  smsReminderMessageTemplate           String?
+  whatsappAutoReplyEnabled             Boolean                       @default(false)
+  whatsappAutoReplyConfidenceThreshold Int                           @default(82)
+  whatsappHumanReviewKeywords          String?
+  createdAt                            DateTime                      @default(now())
+  updatedAt                            DateTime                      @updatedAt
+  plan                                 Plan?                         @relation(fields: [planId], references: [id], onDelete: SetNull)
+  services                             Service[]
+  availabilityRules                    AvailabilityRule[]
+  blockedTimes                         BlockedTime[]
+  appointments                         Appointment[]
+  appointmentReminders                 AppointmentReminder[]
+  calls                                Call[]
+  users                                User[]
+  restaurantSettings                   RestaurantSettings?
+  diningAreas                          DiningArea[]
+  restaurantTables                     RestaurantTable[]
+  tableCombinations                    RestaurantTableCombination[]
+  restaurantReservations               RestaurantReservation[]
+  contracts                            Contract[]
+  guestConversations                   GuestConversation[]
+  guestKnowledgeItems                  GuestKnowledgeItem[]
+  whatsappGroupConnections             WhatsAppGroupConnection[]
+  whatsappKnowledgeSuggestions         WhatsAppKnowledgeSuggestion[]
+  whatsappGroupNotifications           WhatsAppGroupNotification[]
+  whatsappAiUsage                      WhatsAppAiUsage[]
+
+  @@index([phoneNumber])
+  @@index([planId])
+  @@index([status])
+  @@index([productType])
+  @@index([isActive])
+}
+
+model WhatsAppGroupConnection {
+  id                   String                        @id @default(cuid())
+  clientId             String
+  sessionName          String                        @unique
+  status               WhatsAppGroupConnectionStatus @default(DISCONNECTED)
+  phoneNumber          String?
+  displayName          String?
+  qrCode               String?
+  qrExpiresAt          DateTime?
+  lastConnectedAt      DateTime?
+  lastDisconnectedAt   DateTime?
+  lastHeartbeatAt      DateTime?
+  possibleGapSince     DateTime?
+  relinkRequestedAt    DateTime?
+  lastError            String?
+  autoPublishEnabled   Boolean                       @default(false)
+  autoPublishThreshold Int                           @default(97)
+  monthlyAiTokenLimit  Int                           @default(1000000)
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+  client               Client                        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  groups               WhatsAppGroupSource[]
+
+  @@unique([clientId])
+  @@index([status, updatedAt])
+}
+
+model WhatsAppGroupSource {
+  id                    String                        @id @default(cuid())
+  connectionId          String
+  externalGroupId       String
+  name                  String
+  propertyName          String?
+  captureEnabled        Boolean                       @default(false)
+  trustedSenderIds      String[]                      @default([])
+  senderLabels          Json                          @default("{}")
+  participantCount      Int?
+  lastReceivedMessageId String?
+  lastReceivedAt        DateTime?
+  possibleGap           Boolean                       @default(false)
+  gapDetectedAt         DateTime?
+  createdAt             DateTime                      @default(now())
+  updatedAt             DateTime                      @updatedAt
+  connection            WhatsAppGroupConnection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  messages              WhatsAppGroupMessage[]
+  knowledgeSuggestions  WhatsAppKnowledgeSuggestion[]
+
+  @@unique([connectionId, externalGroupId])
+  @@index([connectionId, captureEnabled, name])
+}
+
+model WhatsAppKnowledgeSuggestion {
+  id                      String                            @id @default(cuid())
+  clientId                String
+  groupId                 String
+  status                  WhatsAppKnowledgeSuggestionStatus @default(PENDING)
+  kind                    WhatsAppKnowledgeSuggestionKind
+  fingerprint             String
+  title                   String
+  category                String?
+  content                 String
+  exampleQuestion         String?
+  exampleAnswer           String?
+  confidence              Int
+  reason                  String
+  sourceSummary           String?
+  sourceMessageIds        String[]                          @default([])
+  sourceFromAt            DateTime?
+  sourceToAt              DateTime?
+  replacesKnowledgeItemId String?
+  previousTitle           String?
+  previousContent         String?
+  acceptedKnowledgeItemId String?
+  expiresAt               DateTime?
+  reviewedAt              DateTime?
+  reviewedByUserId        String?
+  createdAt               DateTime                          @default(now())
+  updatedAt               DateTime                          @updatedAt
+  client                  Client                            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  group                   WhatsAppGroupSource               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, fingerprint])
+  @@index([clientId, status, createdAt])
+  @@index([groupId, createdAt])
+}
+
+model WhatsAppGroupNotification {
+  id        String    @id @default(cuid())
+  clientId  String
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, readAt, createdAt])
+}
+
+model WhatsAppGroupMessage {
+  id                 String                     @id @default(cuid())
+  groupId            String
+  externalMessageId  String
+  senderId           String?
+  senderName         String?
+  text               String
+  messageType        String?
+  sentAt             DateTime
+  receivedAt         DateTime                   @default(now())
+  fromMe             Boolean                    @default(false)
+  isHistorySync      Boolean                    @default(false)
+  status             WhatsAppGroupMessageStatus @default(CAPTURED)
+  processingError    String?
+  processingAttempts Int                        @default(0)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  group              WhatsAppGroupSource        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, externalMessageId])
+  @@index([groupId, sentAt])
+  @@index([status, receivedAt])
+}
+
+model Contract {
+  id                         String         @id @default(cuid())
+  clientId                   String
+  status                     ContractStatus @default(DRAFT)
+  version                    Int            @default(1)
+  contractNumber             String         @unique
+  clientLegalName            String
+  clientOib                  String?
+  clientAddress              String?
+  clientRepresentative       String?
+  clientEmail                String?
+  clientPhone                String?
+  serviceName                String
+  planName                   String?
+  monthlyPriceCents          Int
+  setupFeeCents              Int
+  includedMinutes            Int?
+  overagePriceCentsPerMinute Int?
+  minimumTermMonths          Int            @default(3)
+  startsOn                   DateTime?
+  generatedAt                DateTime       @default(now())
+  sentAt                     DateTime?
+  signedAt                   DateTime?
+  expiresAt                  DateTime?
+  notes                      String?
+  createdByUserId            String?
+  createdByName              String?
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+  client                     Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Plan {
+  id                         String            @id @default(cuid())
+  code                       String            @unique
+  name                       String
+  productType                ClientProductType @default(APPOINTMENT_RECEPTIONIST)
+  description                String?
+  monthlyPriceCents          Int
+  setupFeeCents              Int
+  includedMinutes            Int
+  overagePriceCentsPerMinute Int
+  smsRemindersEnabled        Boolean           @default(false)
+  advancedVoiceEnabled       Boolean           @default(false)
+  crmEnabled                 Boolean           @default(false)
+  prioritySupportEnabled     Boolean           @default(false)
+  isActive                   Boolean           @default(true)
+  sortOrder                  Int               @default(100)
+  createdAt                  DateTime          @default(now())
+  updatedAt                  DateTime          @updatedAt
+  clients                    Client[]
+
+  @@index([productType, isActive, sortOrder])
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  username           String   @unique
+  passwordHash       String
+  portalPassword     String?
+  role               UserRole @default(CLIENT)
+  clientId           String?
+  permissions        String[] @default([])
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  client             Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([role])
+  @@index([clientId])
+}
+
+model Service {
+  id              String        @id @default(cuid())
+  clientId        String
+  name            String
+  description     String?
+  durationMinutes Int
+  priceCents      Int?
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  client          Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
+
+  @@unique([clientId, name])
+  @@index([clientId, isActive])
+}
+
+model AvailabilityRule {
+  id        String   @id @default(cuid())
+  clientId  String
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, dayOfWeek, isActive])
+}
+
+model BlockedTime {
+  id        String   @id @default(cuid())
+  clientId  String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, startsAt, endsAt])
+}
+
+model Appointment {
+  id            String                @id @default(cuid())
+  clientId      String
+  serviceId     String?
+  callId        String?
+  customerName  String?
+  customerPhone String?
+  customerEmail String?
+  startsAt      DateTime
+  endsAt        DateTime
+  status        AppointmentStatus     @default(PENDING)
+  notes         String?
+  source        String                @default("ai_phone")
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  client        Client                @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  service       Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  call          Call?                 @relation(fields: [callId], references: [id], onDelete: SetNull)
+  reminders     AppointmentReminder[]
+
+  @@index([clientId, startsAt])
+  @@index([clientId, status])
+  @@index([serviceId])
+  @@index([callId])
+}
+
+model AppointmentReminder {
+  id                      String                 @id @default(cuid())
+  clientId                String
+  appointmentId           String?
+  restaurantReservationId String?
+  channel                 ReminderChannel        @default(SMS)
+  status                  ReminderStatus         @default(PENDING)
+  sendAt                  DateTime
+  sentAt                  DateTime?
+  customerPhone           String?
+  messageText             String
+  providerMessageId       String?
+  error                   String?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  client                  Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  appointment             Appointment?           @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  restaurantReservation   RestaurantReservation? @relation("RestaurantReservationReminders", fields: [restaurantReservationId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, channel])
+  @@unique([restaurantReservationId, channel])
+  @@index([clientId, sendAt, status])
+  @@index([status, sendAt])
+  @@index([restaurantReservationId])
+}
+
+model Call {
+  id                     String                  @id @default(cuid())
+  clientId               String?
+  connectionId           String                  @unique
+  infobipParentCallId    String?
+  infobipChildCallId     String?
+  infobipDialogId        String?
+  callerPhone            String?
+  calledPhone            String?
+  startedAt              DateTime
+  endedAt                DateTime?
+  durationSeconds        Int?
+  status                 CallStatus              @default(STARTED)
+  transcript             Json?
+  summary                Json?
+  estimatedCostCents     Int?
+  reviewedAt             DateTime?
+  reviewPriority         ReviewPriority          @default(NORMAL)
+  reviewNote             String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  client                 Client?                 @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  appointments           Appointment[]
+  restaurantReservations RestaurantReservation[]
+
+  @@index([clientId, startedAt])
+  @@index([connectionId])
+  @@index([infobipParentCallId])
+  @@index([infobipDialogId])
+  @@index([reviewedAt])
+  @@index([reviewPriority])
+}
+
+model RestaurantSettings {
+  id                        String   @id @default(cuid())
+  clientId                  String   @unique
+  defaultReservationMinutes Int      @default(90)
+  tableTurnBufferMinutes    Int      @default(15)
+  lateArrivalGraceMinutes   Int      @default(15)
+  maxAutomaticPartySize     Int      @default(8)
+  minAdvanceMinutes         Int      @default(60)
+  maxAdvanceDays            Int      @default(90)
+  allowTableCombinations    Boolean  @default(true)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  client                    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model DiningArea {
+  id                    String                  @id @default(cuid())
+  clientId              String
+  name                  String
+  canvasWidth           Int                     @default(1000)
+  canvasHeight          Int                     @default(700)
+  sortOrder             Int                     @default(100)
+  isActive              Boolean                 @default(true)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  client                Client                  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tables                RestaurantTable[]
+  preferredReservations RestaurantReservation[]
+
+  @@unique([clientId, name])
+  @@index([clientId, isActive, sortOrder])
+}
+
+model RestaurantTable {
+  id                     String                             @id @default(cuid())
+  clientId               String
+  diningAreaId           String
+  name                   String
+  capacityMin            Int                                @default(1)
+  capacityMax            Int
+  shape                  RestaurantTableShape               @default(RECTANGLE)
+  positionX              Float
+  positionY              Float
+  width                  Float                              @default(120)
+  height                 Float                              @default(80)
+  rotation               Float                              @default(0)
+  isActive               Boolean                            @default(true)
+  isReservable           Boolean                            @default(true)
+  createdAt              DateTime                           @default(now())
+  updatedAt              DateTime                           @updatedAt
+  client                 Client                             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  diningArea             DiningArea                         @relation(fields: [diningAreaId], references: [id], onDelete: Cascade)
+  reservationAssignments RestaurantReservationTable[]
+  combinationMembers     RestaurantTableCombinationMember[]
+
+  @@unique([diningAreaId, name])
+  @@index([clientId, isActive, isReservable])
+  @@index([diningAreaId])
+}
+
+model RestaurantTableCombination {
+  id          String                             @id @default(cuid())
+  clientId    String
+  name        String
+  capacityMin Int                                @default(2)
+  capacityMax Int
+  isActive    Boolean                            @default(true)
+  createdAt   DateTime                           @default(now())
+  updatedAt   DateTime                           @updatedAt
+  client      Client                             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  members     RestaurantTableCombinationMember[]
+
+  @@unique([clientId, name])
+  @@index([clientId, isActive])
+}
+
+model RestaurantTableCombinationMember {
+  combinationId String
+  tableId       String
+  combination   RestaurantTableCombination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
+  table         RestaurantTable            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@id([combinationId, tableId])
+  @@index([tableId])
+}
+
+model RestaurantReservation {
+  id              String                       @id @default(cuid())
+  clientId        String
+  callId          String?
+  preferredAreaId String?
+  customerName    String?
+  customerPhone   String?
+  customerEmail   String?
+  partySize       Int
+  startsAt        DateTime
+  endsAt          DateTime
+  status          RestaurantReservationStatus  @default(CONFIRMED)
+  notes           String?
+  source          String                       @default("ai_phone")
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  client          Client                       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  call            Call?                        @relation(fields: [callId], references: [id], onDelete: SetNull)
+  preferredArea   DiningArea?                  @relation(fields: [preferredAreaId], references: [id], onDelete: SetNull)
+  tables          RestaurantReservationTable[]
+  reminders       AppointmentReminder[]        @relation("RestaurantReservationReminders")
+
+  @@index([clientId, startsAt])
+  @@index([clientId, status])
+  @@index([callId])
+  @@index([preferredAreaId])
+}
+
+model RestaurantReservationTable {
+  reservationId String
+  tableId       String
+  reservation   RestaurantReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  table         RestaurantTable       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@id([reservationId, tableId])
+  @@index([tableId])
+}
+
+model Lead {
+  id            String       @id @default(cuid())
+  name          String
+  company       String?
+  email         String?
+  phone         String?
+  emailSubject  String?
+  message       String?
+  smsMessage    String?
+  source        String       @default("landing")
+  status        LeadStatus   @default(NEW)
+  note          String?
+  niche         String?
+  city          String?
+  website       String?
+  address       String?
+  emailSource   String?
+  googlePlaceId String?
+  leadScore     Int?
+  scoreReason   String?
+  contactedAt   DateTime?
+  followUpAt    DateTime?
+  doNotContact  Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  smsMessages   SmsMessage[]
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([googlePlaceId])
+  @@index([niche, city])
+  @@index([leadScore])
+}
+
+model SmsMessage {
+  id                String           @id @default(cuid())
+  leadId            String?
+  direction         SmsDirection
+  status            SmsMessageStatus @default(PENDING)
+  from              String?
+  to                String?
+  sender            String?
+  text              String
+  providerMessageId String?
+  providerPayload   Json?
+  receivedAt        DateTime?
+  sentAt            DateTime?
+  readAt            DateTime?
+  error             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  lead              Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([direction, createdAt])
+  @@index([status, createdAt])
+  @@index([from])
+  @@index([to])
+  @@index([providerMessageId])
+}
+
+model GuestConversation {
+  id                     String                  @id @default(cuid())
+  clientId               String
+  channel                GuestMessageChannel     @default(WHATSAPP)
+  status                 GuestConversationStatus @default(OPEN)
+  priority               ReviewPriority          @default(NORMAL)
+  guestName              String?
+  guestPhone             String?
+  apartmentName          String?
+  category               String?
+  subject                String?
+  aiSummary              String?
+  suggestedReply         String?
+  aiConfidence           Int?
+  aiDecision             String?
+  aiDecisionReason       String?
+  needsHumanReview       Boolean                 @default(false)
+  autoReplyPaused        Boolean                 @default(false)
+  isDemo                 Boolean                 @default(false)
+  lastAutoReplyMessageId String?
+  autoRepliedAt          DateTime?
+  lastMessageAt          DateTime                @default(now())
+  resolvedAt             DateTime?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  client                 Client                  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  messages               GuestMessage[]
+
+  @@index([clientId, status, lastMessageAt])
+  @@index([clientId, priority, lastMessageAt])
+  @@index([channel, lastMessageAt])
+  @@index([guestPhone])
+}
+
+model GuestKnowledgeItem {
+  id                        String    @id @default(cuid())
+  clientId                  String
+  title                     String
+  category                  String?
+  content                   String
+  exampleQuestion           String?
+  exampleAnswer             String?
+  isActive                  Boolean   @default(true)
+  supersedesKnowledgeItemId String?
+  expiresAt                 DateTime?
+  expiredAt                 DateTime?
+  expiryWarningSentAt       DateTime?
+  sourceType                String?   @default("manual")
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+  client                    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, isActive])
+  @@index([clientId, category])
+  @@index([clientId, expiresAt])
+}
+
+model GuestMessage {
+  id                String                @id @default(cuid())
+  conversationId    String
+  direction         GuestMessageDirection
+  channel           GuestMessageChannel   @default(WHATSAPP)
+  from              String?
+  to                String?
+  text              String
+  providerMessageId String?
+  providerPayload   Json?
+  createdAt         DateTime              @default(now())
+  conversation      GuestConversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([direction, createdAt])
+  @@index([providerMessageId])
+}
+
+model WhatsAppAiUsage {
+  id           String   @id @default(cuid())
+  clientId     String
+  feature      String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  createdAt    DateTime @default(now())
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  actorUserId String?
+  actorName   String?
+  actorRole   UserRole?
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String?
+  details     Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([actorUserId])
+  @@index([entityType, entityId])
+  @@index([action])
+}

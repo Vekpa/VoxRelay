@@ -1,15 +1,11 @@
-# Sigurnost i privatnost
+# Security and privacy
 
-Ovo razvojno izdanje namijenjeno je izoliranoj probnoj okolini. Sigurnosni pregled prije produkcije treba obuhvatiti identitet klijenta, razdvajanje podataka među klijentima, upravljanje sesijama i obradu događaja.
+Use this development release in an isolated test environment. Review identity, tenant isolation, session handling, and webhook authentication before production deployment.
 
-## Podaci i pristup
+- Keep secrets out of Git. Use a production secret manager and avoid sharing `docker compose config` output, which may contain secrets.
+- Use HTTPS and restrict dashboard access. Configure the proxy to overwrite forwarding headers. Keep database traffic, private routes, and logs internal.
+- PostgreSQL stores customer, conversation, and booking data. The voice service also writes JSON records under `/app/call-records`. Set retention and deletion policies for data, backups, and logs. Disable query-string logging.
+- Review what information external providers receive. Use sample phone numbers, records, and messages during tests. Verify behavior during connection loss and repeated events.
+- If a secret is exposed, revoke it, rotate credentials, and review access logs. Earlier copies may retain it.
 
-- Tajne čuvaj izvan repozitorija. Datoteka .env ostaje lokalna. Za produkciju koristi upravitelj tajni. Ne dijeli ispis naredbe docker compose config jer može sadržavati vrijednosti varijabli.
-- Nadzornu ploču zaštiti HTTPS-om i ograniči pristup. Posrednik mora zamijeniti zaglavlja koja opisuju adresu klijenta. Ne izlaži bazu, interne putanje ni zapisnike.
-- PostgreSQL sadrži podatke klijenata, razgovora i termina. Glasovni servis dodatno zapisuje JSON u /app/call-records. Za oba spremišta, sigurnosne kopije i zapisnike odredi rok čuvanja i provjeri postupak brisanja. Isključi bilježenje parametara URL-a.
-- Prije uključivanja vanjskih usluga utvrdi koje podatke šalješ pružateljima. Za testove nemoj koristiti privatne poruke, prave brojeve ni snimke. Provjeri ponašanje u slučaju prekida veze ili ponavljanja iste obavijesti.
-- U slučaju izlaganja tajne odmah je opozovi kod pružatelja, zamijeni vjerodajnice i pregledaj zapisnike. Brisanje datoteke iz zadnje izmjene ne uklanja ranije kopije.
-
-## Prijava problema
-
-Koristi privatnu prijavu sigurnosnog problema na GitHubu ako je omogućena. U suprotnom zatraži privatni kanal od održavatelja bez objavljivanja osjetljivih pojedinosti. Ne šalji ključeve, sadržaj poziva ni podatke klijenata.
+Use GitHub private vulnerability reporting if enabled. Otherwise ask the maintainer for a private channel. Avoid placing secrets and customer records in public issues.

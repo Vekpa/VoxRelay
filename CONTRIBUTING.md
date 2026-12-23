@@ -1,10 +1,10 @@
-# Razvoj i doprinosi
+# Contributing
 
-Za prijavu problema priloži verziju Node.js, operacijski sustav, korake za ponavljanje, očekivani rezultat i stvarni rezultat. Koristi izmišljene podatke. Za izmjenu poslovnog pravila dodaj test koji opisuje rubni slučaj.
+Include the Node.js version, operating system, reproduction steps, expected behavior, and observed behavior in bug reports. Use synthetic data. Add a regression test when changing a business rule.
 
-## Lokalna provjera izvornog koda
+## Local checks
 
-Pokreni u korijenu projekta s Node.js 24 i npm-om. Za rad s bazom postavi DATABASE_URL u okruženju na vlastitu izoliranu bazu PostgreSQL 17. Nemoj koristiti produkcijsku bazu.
+Use Node.js 24 and a disposable PostgreSQL 17 database. Set `DATABASE_URL` in the environment.
 
 ```sh
 npm ci --ignore-scripts
@@ -18,18 +18,16 @@ node --test whatsapp-group-reader/test/*.test.js
 npm run build --prefix dashboard
 ```
 
-Testovi za glas i HTTP otvaraju privremene lokalne priključke. Provjere odgovora modela koriste zamjenske odgovore. Testovi rezervacija koji se pokreću zasebno mogu mijenjati bazu. Prvo pripremi probne podatke prema [uputama](README.md).
+HTTP and voice tests listen on temporary loopback ports. Model-response tests use mocks. Appointment integration checks can write to the database. Use [the demo setup](docs/DEMO.md).
 
-## Raspored izvora
-
-| Mapa | Odgovornost |
+| Directory | Responsibility |
 | --- | --- |
-| calls-backend | Infobip događaji, dolazne poruke i prekid poziva |
-| ws-backend | Glasovni prijenos, alati za razgovor i evidencija poziva |
-| shared | Dostupnost, restoranske rezervacije, pravila odgovaranja i rad s bazom |
-| dashboard | Next.js sučelje, provjera ovlasti i poslužiteljske radnje |
-| prisma | Modeli, migracije i početni probni podaci |
-| reminders-worker | Jednokratna obrada podsjetnika |
-| whatsapp-group-reader | Neobvezna samostalna komponenta za ovlaštene grupe |
+| calls-backend | Infobip events, messages, and call termination |
+| ws-backend | Voice transport, conversation tools, and call records |
+| shared | Availability, bookings, reply policy, and database access |
+| dashboard | Next.js interface, roles, and server actions |
+| prisma | Schema, migrations, and sample data |
+| reminders-worker | One pass of reminder processing |
+| whatsapp-group-reader | Optional authorized group reader |
 
-Za izmjene baze dodaj novu migraciju. Ne prepravljaj već primijenjene migracije. Prije predaje provjeri prijavu, rad s probnim klijentom i ponašanje kad integracija nije dostupna.
+Add a new migration for schema changes. Preserve migrations that have already run.

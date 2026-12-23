@@ -1,12 +1,12 @@
 # VoxRelay
 
-**Lokalna platforma za telefonske pozive, poruke i rezervacije.** Operater na jednoj nadzornoj ploči pregledava klijente, upite i termine. Glasovni servis povezuje poziv s modelom za razgovor u stvarnom vremenu. Poruke koje zahtijevaju odluku osobe ostaju u redu za pregled.
+Self-hosted platform for phone calls, messages, and appointments. Operators manage customers, inquiries, and bookings in a single dashboard. The voice service connects calls to OpenAI Realtime via Infobip. Messages that require human judgment can be routed for review.
 
-Razvojno izdanje 0.1.1 · Node.js 24 · PostgreSQL 17 · Next.js · [Licenca MIT](LICENSE)
+Node.js 24 · PostgreSQL 17 · Next.js · [MIT license](LICENSE)
 
-## Prvo pokretanje
+## Quick start
 
-Trebaš Node.js 24 i Docker s dodatkom Compose v2 za Linux kontejnere. Naredbe pokreni iz mape u kojoj je ova datoteka.
+Install Node.js 24 and Docker with Compose v2 and Linux containers. Run these commands from the repository root.
 
 ```sh
 node scripts/setup.mjs
@@ -14,49 +14,46 @@ docker compose build migrate
 docker compose up -d --wait --wait-timeout 180
 ```
 
-1. Otvori [lokalnu prijavu](http://localhost:3002/login). Korisničko ime je `admin`. Lozinku pročitaj u lokalnoj datoteci `.env` pod `DASHBOARD_ADMIN_PASSWORD`. Skripta stvara zasebnu nasumičnu vrijednost za svaku tajnu i odbija prepisati postojeću datoteku.
-2. U izborniku **Klijenti** pronađi **VoxRelay Demo**. Radno vrijeme je od ponedjeljka do petka, od 9 do 17 sati, prema vremenu u Zagrebu.
-3. Na probnoj bazi pokreni naredbu u nastavku jednom. Stvara stvarni zapis u lokalnoj bazi s izmišljenim podacima. Otvori **Termini** i odaberi datum iz ispisa.
+Open [the dashboard](http://localhost:3002/login). Sign in as `admin` with the generated `DASHBOARD_ADMIN_PASSWORD` in the local `.env` file. The setup script generates a separate random value for each secret and refuses to overwrite an existing file.
+
+Under **Klijenti** (Clients), find **VoxRelay Demo**. To create one confirmed appointment with synthetic data, run this command against the demo database.
 
 ```sh
 docker compose exec -T -e TEST_CREATE_BOOKING=true calls npm run booking:test
 ```
 
-Za ovaj primjer ne trebaju vanjski računi. Prije priključivanja plaćenih usluga odvoji probnu bazu i ukloni probne podatke. Koristi samo brojeve za koje imaš odobrenje.
+Open **Termini** (Appointments) and select the date printed by the command. Demo working hours are 09:00–17:00 on weekdays, Europe/Zagreb time.
 
-## Provjera i zaustavljanje
+## Interactive demo
 
-| Adresa | Očekivani rezultat |
+[Follow the demo walkthrough](docs/DEMO.md) to explore the restaurant dashboard and create an appointment. The dashboard interface currently uses Croatian labels.
+
+## Service checks
+
+| Service | Local address |
 | --- | --- |
-| [Pozivi](http://127.0.0.1:3000/health) | JSON s oznakom calls-backend |
-| [Glas](http://127.0.0.1:3001/health) | JSON s oznakom ws-backend |
-| [Nadzorna ploča](http://localhost:3002/login) | Obrazac za prijavu |
+| Calls API | http://127.0.0.1:3000/health |
+| Voice service | http://127.0.0.1:3001/health |
+| Dashboard | http://localhost:3002/login |
 
-```sh
-docker compose ps -a
-docker compose logs --tail 50 migrate
-docker compose down
-```
+Use `docker compose ps -a` and `docker compose logs --tail 50 migrate` to investigate startup failures. The migration service exits with code 0 on success. Use `docker compose down` to stop the stack while retaining volumes. To change an existing dashboard password, rotate it through account management. Editing the bootstrap variable only affects initial setup.
 
-Servis `migrate` završava izlaznim kodom 0 nakon postavljanja baze. Zaustavljanje čuva imenovane diskove. Promjena početne lozinke u datoteci ne mijenja postojeći račun. Nemoj brisati diskove radi promjene lozinke.
-
-## Kako podaci putuju
+## Architecture
 
 ```mermaid
 flowchart LR
-  I[Infobip] -->|HTTP događaji| C[Pozivi i poruke]
-  I <-->|WebSocket| V[Glas]
-  V <-->|Zvuk| A[OpenAI Realtime]
-  V -->|Prekid poziva| C
+  I[Infobip] -->|HTTP events| C[Calls and messages]
+  I <-->|WebSocket| V[Voice service]
+  V <-->|Audio| A[OpenAI Realtime]
+  V -->|End call| C
   C --> B[(PostgreSQL)]
   V --> B
-  D[Nadzorna ploča] <--> B
-  R[Podsjetnici] --> B
+  D[Dashboard] <--> B
+  R[Reminders] --> B
 ```
 
-- [Postavljanje integracija i dijagnostika](docs/INTEGRACIJE.md)
-- [Razvoj i testiranje](CONTRIBUTING.md)
-- [Privatnost i sigurnost](SECURITY.md)
-- [Provjere i ograničenja izdanja](docs/PROVJERE.md)
-
-Glasovni pozivi i slanje poruka traže zasebne usluge i mogu uzrokovati troškove. Prije javnog izlaganja provjeri sigurnost, zaštitu podataka i pravila pružatelja usluge. Za samostalno testiranje koristi izoliranu bazu i izmišljene podatke.
+- [Provider integrations and troubleshooting](docs/INTEGRATIONS.md)
+- [Development and testing](CONTRIBUTING.md)
+- [Security and privacy](SECURITY.md)
+- [Verification and known limitations](docs/VERIFICATION.md)
+- [Croatian quick start](README.hr.md)

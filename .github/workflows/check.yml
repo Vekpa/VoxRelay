@@ -1,0 +1,21 @@
+name: Uvoz izvornog koda VoxRelay 0.1.1
+on: push
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Vekpa/VoxRelay' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '44be2b7ae9f06534d0ae7e965d20b03689c52a1827277e5c08b8898a3de07f5c  VoxRelay-0.1.1.zip' | sha256sum -c -
+          unzip -q VoxRelay-0.1.1.zip -d "$RUNNER_TEMP"
+          rsync -a --exclude=.github/ "$RUNNER_TEMP/VoxRelay/" ./
+          git rm VoxRelay-0.1.1.zip
+          git add -A
+          test "$(git ls-files | wc -l)" -eq 204
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Raspakiraj provjereni izvorni kod izdanja 0.1.1'
+          git push origin HEAD:main
